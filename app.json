@@ -1,0 +1,101 @@
+{
+  "expo": {
+    "name": "Rivulet",
+    "slug": "rivulet",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "backgroundColor": "#02090B",
+    "userInterfaceStyle": "automatic",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.rivulet.app"
+    },
+    "android": {
+      "package": "com.rivulet.app",
+      "adaptiveIcon": {
+        "backgroundColor": "#2BB24C",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false
+    },
+    "plugins": [
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "backgroundColor": "#02090B",
+          "imageWidth": 200
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/notification-icon.png",
+          "color": "#2BB24C"
+        }
+      ],
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "usesCleartextTraffic": true,
+            "enableMinifyInReleaseBuilds": true,
+            "enableShrinkResourcesInReleaseBuilds": true,
+            "buildArchs": [
+              "arm64-v8a"
+            ]
+          }
+        }
+      ],
+      [
+        "expo-alternate-app-icons",
+        [
+          {
+            "name": "IconBlue",
+            "ios": "./assets/icon-blue.png",
+            "android": {
+              "foregroundImage": "./assets/android-icon-foreground.png",
+              "monochromeImage": "./assets/android-icon-monochrome.png",
+              "backgroundColor": "#2F7DE1"
+            }
+          },
+          {
+            "name": "IconPurple",
+            "ios": "./assets/icon-purple.png",
+            "android": {
+              "foregroundImage": "./assets/android-icon-foreground.png",
+              "monochromeImage": "./assets/android-icon-monochrome.png",
+              "backgroundColor": "#7C5CFA"
+            }
+          },
+          {
+            "name": "IconOrange",
+            "ios": "./assets/icon-orange.png",
+            "android": {
+              "foregroundImage": "./assets/android-icon-foreground.png",
+              "monochromeImage": "./assets/android-icon-monochrome.png",
+              "backgroundColor": "#F28C28"
+            }
+          },
+          {
+            "name": "IconPink",
+            "ios": "./assets/icon-pink.png",
+            "android": {
+              "foregroundImage": "./assets/android-icon-foreground.png",
+              "monochromeImage": "./assets/android-icon-monochrome.png",
+              "backgroundColor": "#E5457D"
+            }
+          }
+        ]
+      ],
+      "expo-sharing",
+      "expo-sqlite"
+    ],
+    "web": {
+      "favicon": "./assets/favicon.png"
+    }
+  }
+}

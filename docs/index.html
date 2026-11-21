@@ -1,0 +1,406 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rivulet</title>
+<meta name="description" content="Rivulet is a free, open-source RSS reader for Android. No account, no ads and no server: your feeds and articles stay on your device.">
+<meta property="og:title" content="Rivulet, a free open-source RSS reader">
+<meta property="og:description" content="No account, no ads and no server. Your feeds and articles stay on your device.">
+<meta property="og:type" content="website">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<style>
+/* Layout idea: big editorial type, one live accent colour, a bento grid of feature "specimens", dark phone as the hero object. */
+:root{
+  --accent:#2BB24C;
+  --bg:#F3F7F4; --surface:#FFFFFF; --ink:#09140F; --soft:#3A4B44; --muted:#58695F; --line:#D6E0DA;
+  --accent-ink:color-mix(in srgb,var(--accent) 52%,#000);
+  --glow:color-mix(in srgb,var(--accent) 26%,transparent);
+  --on-accent:#03100A;
+  --shadow:0 1px 0 rgba(9,20,15,.04),0 24px 48px -24px rgba(9,20,15,.18);
+  --font:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  --radius:28px;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --bg:#02090B; --surface:#0B1417; --ink:#EDF3F1; --soft:#B6C3C1; --muted:#97A8A8; --line:#1B292D;
+    --accent-ink:var(--accent);
+    --glow:color-mix(in srgb,var(--accent) 30%,transparent);
+    --shadow:0 1px 0 rgba(255,255,255,.03) inset,0 24px 48px -24px rgba(0,0,0,.7);
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#02090B; --surface:#0B1417; --ink:#EDF3F1; --soft:#B6C3C1; --muted:#97A8A8; --line:#1B292D;
+  --accent-ink:var(--accent);
+  --glow:color-mix(in srgb,var(--accent) 30%,transparent);
+  --shadow:0 1px 0 rgba(255,255,255,.03) inset,0 24px 48px -24px rgba(0,0,0,.7);
+  color-scheme:dark;
+}
+
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:88px}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--font);font-size:17px;line-height:1.6;-webkit-text-size-adjust:100%}
+h1,h2,h3,p{margin:0}
+h1,h2,h3{text-wrap:balance}
+a{color:inherit}
+a:focus-visible,button:focus-visible{outline:3px solid var(--accent-ink);outline-offset:3px;border-radius:8px}
+.wrap{max-width:1240px;margin:0 auto;padding:0 32px}
+.skip{position:absolute;left:-999px;top:8px;background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;z-index:30}
+.skip:focus{left:8px}
+.kicker{font-size:14px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--accent-ink)}
+
+/* nav */
+.nav{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--bg) 78%,transparent);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border-bottom:1px solid color-mix(in srgb,var(--line) 70%,transparent)}
+.nav .wrap{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:72px}
+.brand{display:flex;align-items:center;gap:12px;text-decoration:none;font-weight:800;font-size:22px;letter-spacing:-.02em}
+.tile{display:inline-flex;align-items:center;justify-content:center;width:38px;height:38px;border-radius:11px;background:var(--accent);transition:background .25s}
+.nav-links{display:flex;align-items:center;gap:6px;font-size:15.5px}
+.nav-links a{text-decoration:none;color:var(--soft);padding:10px 14px;min-height:44px;display:inline-flex;align-items:center;border-radius:999px}
+.nav-links a:hover{color:var(--ink);background:color-mix(in srgb,var(--ink) 7%,transparent)}
+.nav-links a.get{background:var(--ink);color:var(--bg);font-weight:700;padding:10px 20px;margin-left:8px}
+.nav-links a.get:hover{background:var(--ink);opacity:.88}
+
+/* hero */
+.hero{position:relative;overflow:hidden}
+.hero::before{content:"";position:absolute;inset:-10% -20% auto 30%;height:720px;background:radial-gradient(closest-side,var(--glow),transparent);pointer-events:none;transition:background .25s}
+.hero .wrap{position:relative;display:flex;flex-wrap:wrap;align-items:center;gap:48px 64px;padding-top:72px;padding-bottom:96px}
+.hero-copy{flex:1 1 560px;min-width:0;display:flex;flex-direction:column;gap:32px}
+h1{font-size:clamp(46px,7.4vw,104px);line-height:.95;letter-spacing:-.05em;font-weight:800}
+h1 em{font-style:normal;color:var(--accent-ink)}
+.lead{font-size:clamp(18px,1.6vw,22px);line-height:1.55;color:var(--soft);max-width:540px}
+.cta{display:flex;flex-wrap:wrap;gap:14px;align-items:center}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:56px;padding:0 28px;border-radius:16px;font-size:17px;font-weight:700;text-decoration:none;transition:transform .15s,filter .15s}
+.btn:hover{transform:translateY(-2px)}
+.btn.primary{background:var(--accent);color:var(--on-accent);box-shadow:0 14px 30px -12px var(--accent)}
+.btn.primary:hover{filter:brightness(1.07)}
+.btn.line{border:1.5px solid var(--line);background:var(--surface)}
+.facts{display:flex;flex-wrap:wrap;gap:10px 22px;padding:0;margin:0;list-style:none;font-size:15px;color:var(--muted)}
+.facts li{display:flex;align-items:center;gap:8px}
+.facts li::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--accent)}
+
+.stage{flex:0 1 360px;min-width:0;margin:0 auto;position:relative;padding:24px 0}
+.phone{width:300px;max-width:100%;margin:0 auto;border:11px solid #131D20;border-radius:48px;overflow:hidden;background:#101719;box-sizing:content-box;box-shadow:0 40px 80px -30px rgba(0,0,0,.55),0 0 0 1px rgba(255,255,255,.06);transform:rotate(2.5deg)}
+.phone img{display:block;width:100%;height:auto}
+.float{position:absolute;display:flex;align-items:center;gap:10px;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:16px;padding:12px 16px;font-size:14.5px;font-weight:600;box-shadow:var(--shadow);white-space:nowrap}
+.float svg{width:22px;height:22px;stroke:var(--accent-ink);fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.float.a{left:-84px;top:-6px}
+.float.b{right:-58px;top:44%}
+.float.c{left:-64px;bottom:-12px}
+
+/* ticker of starter feeds */
+.starters{border-block:1px solid var(--line);background:var(--surface)}
+.starters .wrap{display:flex;flex-wrap:wrap;align-items:center;gap:12px 32px;padding-top:22px;padding-bottom:22px}
+.starters p{font-size:14px;color:var(--muted);font-weight:600}
+.starters ul{display:flex;flex-wrap:wrap;gap:8px 28px;list-style:none;margin:0;padding:0;font-weight:700;font-size:18px;letter-spacing:-.01em;color:var(--soft)}
+
+/* sections */
+section{padding:112px 0}
+.sec-head{display:flex;flex-direction:column;gap:18px;max-width:760px;margin-bottom:56px}
+h2{font-size:clamp(36px,5vw,64px);line-height:1;letter-spacing:-.045em;font-weight:800}
+.sec-head p{font-size:19px;color:var(--soft);max-width:600px}
+
+/* bento */
+.bento{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:20px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:32px;display:flex;flex-direction:column;gap:20px;position:relative;overflow:hidden;box-shadow:var(--shadow)}
+.card h3{font-size:26px;letter-spacing:-.03em;line-height:1.1;font-weight:800}
+.card p{color:var(--soft);font-size:16.5px}
+.c-feeds{grid-column:span 4}
+.c-accent{grid-column:span 2;grid-row:span 2}
+.c-full,.c-listen{grid-column:span 2}
+.c-org,.c-alert{grid-column:span 3}
+.pills{display:flex;flex-wrap:wrap;gap:8px}
+.pill{display:inline-flex;align-items:center;min-height:36px;padding:0 15px;border-radius:999px;border:1.5px solid var(--line);font-size:14.5px;font-weight:700;color:var(--ink);background:var(--bg)}
+.pill.on{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.rings{position:absolute;right:-60px;top:-60px;width:260px;height:260px;opacity:.5;pointer-events:none}
+.rings circle{fill:none;stroke:var(--accent);stroke-width:2}
+
+.skel{display:flex;flex-direction:column;gap:9px}
+.skel i{display:block;height:9px;border-radius:6px;background:var(--line)}
+.skel.full i{background:color-mix(in srgb,var(--accent) 38%,var(--line))}
+.arrow{align-self:flex-start;font-size:13px;font-weight:700;color:var(--accent-ink);display:flex;align-items:center;gap:8px}
+.arrow svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+
+.player{display:flex;align-items:center;gap:14px}
+.play{width:48px;height:48px;border-radius:50%;background:var(--accent);display:flex;align-items:center;justify-content:center;flex:none}
+.play svg{width:20px;height:20px;fill:var(--on-accent);margin-left:2px}
+.wave{display:flex;align-items:center;gap:4px;height:40px;flex:1}
+.wave i{display:block;width:4px;border-radius:3px;background:var(--accent);opacity:.9}
+.wave i:nth-child(n+11){background:var(--line);opacity:1}
+
+.picker{display:flex;flex-wrap:wrap;gap:0}
+.swatch{width:48px;height:48px;border:0;background:transparent;padding:0;cursor:pointer;display:flex;align-items:center;justify-content:center}
+.swatch i{display:block;width:32px;height:32px;border-radius:50%;transition:transform .15s}
+.swatch:hover i{transform:scale(1.12)}
+.swatch[aria-pressed="true"] i{box-shadow:0 0 0 3px var(--surface),0 0 0 5px var(--ink)}
+.icon-demo{display:flex;align-items:center;gap:18px}
+.icon-big{flex:none;width:84px;height:84px;border-radius:26px;background:var(--accent);display:flex;align-items:center;justify-content:center;box-shadow:0 18px 34px -14px var(--accent);transition:background .25s}
+.icon-demo p{font-size:15px}
+
+.folder{display:flex;flex-direction:column;gap:12px;border:1.5px solid var(--line);border-radius:20px;padding:18px;background:var(--bg)}
+.folder b{display:flex;align-items:center;gap:10px;font-size:15.5px}
+.folder b svg{width:20px;height:20px;stroke:var(--accent-ink);fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.notif{display:flex;gap:14px;align-items:flex-start;border:1.5px solid var(--line);border-radius:20px;padding:16px;background:var(--bg)}
+.notif .tile{width:40px;height:40px;flex:none}
+.notif>div{flex:1;min-width:0}
+.notif small{display:flex;justify-content:space-between;gap:12px;font-size:13px;color:var(--muted);font-weight:600}
+.notif strong{display:block;font-size:15.5px;line-height:1.35}
+
+/* privacy */
+.statement{background:#06110D;color:#EDF3F1;border:1px solid var(--line);border-radius:40px;padding:80px 56px;position:relative;overflow:hidden}
+.statement::after{content:"";position:absolute;right:-120px;bottom:-200px;width:520px;height:520px;border-radius:50%;background:radial-gradient(closest-side,var(--glow),transparent);pointer-events:none}
+.statement h2{font-size:clamp(40px,6.4vw,92px);line-height:.96;max-width:16ch}
+.statement h2 span{color:var(--accent)}
+.three{display:flex;flex-wrap:wrap;gap:32px 48px;margin-top:64px;position:relative;z-index:1}
+.three div{flex:1 1 240px;min-width:0;border-top:1.5px solid rgba(237,243,241,.22);padding-top:20px;display:flex;flex-direction:column;gap:8px}
+.three h3{font-size:21px;letter-spacing:-.02em;font-weight:800}
+.three p{color:rgba(237,243,241,.76);font-size:16.5px}
+
+/* install */
+.steps{display:flex;flex-wrap:wrap;gap:20px;counter-reset:s}
+.step{flex:1 1 300px;min-width:0;display:flex;flex-direction:column;gap:14px;padding:32px;border-radius:var(--radius);border:1px solid var(--line);background:var(--surface);box-shadow:var(--shadow)}
+.step b{font-size:72px;line-height:.8;letter-spacing:-.06em;font-weight:800;color:var(--accent-ink)}
+.step h3{font-size:24px;letter-spacing:-.03em;font-weight:800}
+.step p{color:var(--soft)}
+.step a{color:var(--accent-ink);font-weight:700}
+.req{margin-top:28px;font-size:15.5px;color:var(--muted);max-width:760px}
+.req a{color:var(--ink);font-weight:600}
+
+/* closing + footer */
+.closing{text-align:center;padding-bottom:64px}
+.closing .wrap{display:flex;flex-direction:column;align-items:center;gap:28px}
+.closing h2{font-size:clamp(40px,6.4vw,92px);max-width:14ch}
+footer{border-top:1px solid var(--line);overflow:hidden}
+footer .wrap{display:flex;flex-wrap:wrap;justify-content:space-between;gap:28px;padding-top:44px;padding-bottom:32px}
+footer p{color:var(--muted);font-size:15px;max-width:520px}
+footer nav{display:flex;flex-wrap:wrap;gap:4px 24px;font-size:15px}
+footer nav a{padding:10px 0;min-height:44px;display:inline-flex;align-items:center;text-decoration:none;font-weight:600}
+footer nav a:hover{text-decoration:underline}
+.mark{font-size:clamp(80px,22vw,300px);line-height:.8;letter-spacing:-.07em;font-weight:800;color:color-mix(in srgb,var(--ink) 7%,transparent);margin:0 0 -.12em -.04em;user-select:none;white-space:nowrap}
+
+@media (max-width:980px){
+  .bento{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .c-feeds,.c-accent,.c-full,.c-listen,.c-org,.c-alert{grid-column:span 2;grid-row:auto}
+  .float.a{left:-4px}.float.b{right:-4px}.float.c{left:0}
+}
+@media (max-width:720px){
+  body{font-size:16px}
+  .wrap{padding:0 20px}
+  section{padding:72px 0}
+  .hero .wrap{padding-top:40px;padding-bottom:64px}
+  .nav-links a:not(.get){display:none}
+  .card,.step{padding:24px}
+  .statement{padding:48px 24px;border-radius:28px}
+  .btn{width:100%}
+  .float{font-size:13px;padding:10px 12px}
+  .float.a{left:-8px}.float.b{right:-8px}
+}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important}}
+</style>
+</head>
+<body>
+<a class="skip" href="#features">Skip to content</a>
+
+<header class="nav">
+<div class="wrap">
+<a class="brand" href="#top" aria-label="Rivulet, back to top">
+<span class="tile"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 11a8 8 0 0 1 8 8"/><path d="M5 4.5a14.5 14.5 0 0 1 14.5 14.5"/><circle cx="5.6" cy="18.4" r="1.3" fill="#fff"/></svg></span>
+Rivulet
+</a>
+<nav class="nav-links" aria-label="Main">
+<a href="#features">Features</a>
+<a href="#privacy">Privacy</a>
+<a href="#install">Install</a>
+<a href="https://github.com/MohamedWazeemJassir/Rivulet">GitHub</a>
+<a class="get" href="https://github.com/MohamedWazeemJassir/Rivulet/releases/latest">Download</a>
+</nav>
+</div>
+</header>
+
+<main>
+<div id="top" class="hero">
+<div class="wrap">
+<div class="hero-copy">
+<p class="kicker">Free and open-source RSS reader</p>
+<h1>Follow the web, <em>quietly.</em></h1>
+<p class="lead">Rivulet keeps the blogs and sites you love in one calm place. No account, no ads and no server: your feeds and articles stay on your device.</p>
+<div class="cta">
+<a class="btn primary" href="https://github.com/MohamedWazeemJassir/Rivulet/releases/latest">
+<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+Download for Android</a>
+<a class="btn line" href="https://github.com/MohamedWazeemJassir/Rivulet">View the source</a>
+</div>
+<ul class="facts">
+<li>Version 1.0.0</li>
+<li>MIT licence</li>
+<li>Android, 64-bit ARM</li>
+</ul>
+</div>
+
+<div class="stage">
+<div class="phone"><img src="app-reader.jpg" width="540" height="1143" alt="Rivulet's article reader showing an Anthropic Engineering post with its title, text and a toolbar with Size, Listen, Full text, Unread, Save and Share"></div>
+<div class="float a"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 18v-6a9 9 0 0 1 18 0v6"/><path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"/></svg>Listen to any article</div>
+<div class="float b"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>Full article mode</div>
+<div class="float c"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>Saved, readable offline</div>
+</div>
+</div>
+</div>
+
+<div class="starters">
+<div class="wrap">
+<p>Starter feeds included</p>
+<ul><li>Anthropic</li><li>Netflix</li><li>Uber</li><li>Cloudflare</li><li>Meta</li><li>Stripe</li></ul>
+</div>
+</div>
+
+<section id="features">
+<div class="wrap">
+<div class="sec-head">
+<p class="kicker">Features</p>
+<h2>Everything a feed reader should do.</h2>
+<p>A fast, focused reader with the tools that make RSS worth coming back to.</p>
+</div>
+
+<div class="bento">
+
+<article class="card c-feeds">
+<svg class="rings" viewBox="0 0 260 260" aria-hidden="true"><circle cx="260" cy="0" r="80"/><circle cx="260" cy="0" r="140"/><circle cx="260" cy="0" r="200"/></svg>
+<h3>Every feed, found for you</h3>
+<p>Paste a website, a feed link or a YouTube channel. Rivulet discovers the feed and keeps it fresh, with thumbnails pulled from the posts themselves.</p>
+<div class="pills"><span class="pill on">RSS 2.0</span><span class="pill">RSS 1.0</span><span class="pill">Atom</span><span class="pill">YouTube channels</span><span class="pill">Website links</span></div>
+</article>
+
+<article class="card c-accent">
+<h3>Make it yours</h3>
+<p>Pick an accent colour. On Android the app icon follows it, and you can choose cards, list or titles-only layouts in light or dark.</p>
+<div class="icon-demo">
+<span class="icon-big"><svg width="46" height="46" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 11a8 8 0 0 1 8 8"/><path d="M5 4.5a14.5 14.5 0 0 1 14.5 14.5"/><circle cx="5.6" cy="18.4" r="1.3" fill="#fff"/></svg></span>
+<p>Try it: this page and the icon change with your pick.</p>
+</div>
+<div class="picker" role="group" aria-label="Accent colour" id="swatches"></div>
+</article>
+
+<article class="card c-full">
+<h3>Full article mode</h3>
+<p>Feed only sends a teaser? Rivulet fetches the page text so you can read the whole thing here.</p>
+<div class="skel" aria-hidden="true"><i style="width:92%"></i><i style="width:64%"></i></div>
+<span class="arrow"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12l7 7 7-7"/></svg>Full text</span>
+<div class="skel full" aria-hidden="true"><i style="width:96%"></i><i style="width:88%"></i><i style="width:93%"></i><i style="width:58%"></i></div>
+</article>
+
+<article class="card c-listen">
+<h3>Listen instead</h3>
+<p>Have articles read aloud. Skip by paragraph and change the speed, with the current paragraph highlighted.</p>
+<div class="player" aria-hidden="true">
+<span class="play"><svg viewBox="0 0 24 24"><path d="M6 4l14 8-14 8z"/></svg></span>
+<span class="wave"><i style="height:14px"></i><i style="height:26px"></i><i style="height:18px"></i><i style="height:34px"></i><i style="height:22px"></i><i style="height:30px"></i><i style="height:12px"></i><i style="height:24px"></i><i style="height:36px"></i><i style="height:20px"></i><i style="height:28px"></i><i style="height:16px"></i><i style="height:32px"></i><i style="height:12px"></i><i style="height:22px"></i></span>
+</div>
+<div class="pills"><span class="pill">0.75×</span><span class="pill on">1×</span><span class="pill">1.5×</span><span class="pill">2×</span></div>
+</article>
+
+<article class="card c-org">
+<h3>Stay organised</h3>
+<p>Folders, unread counts, search and save for later. Move your feeds in or out any time with OPML import and export.</p>
+<div class="folder">
+<b><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>Engineering Blogs</b>
+<div class="pills"><span class="pill">Anthropic</span><span class="pill">Netflix</span><span class="pill">Uber</span><span class="pill">Cloudflare</span><span class="pill">Meta</span><span class="pill">Stripe</span></div>
+</div>
+</article>
+
+<article class="card c-alert">
+<h3>Optional new-article alerts</h3>
+<p>On Android, Rivulet can check your feeds in the background and tell you about new posts. It all happens on your phone, with no account or server.</p>
+<div class="notif">
+<span class="tile"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 11a8 8 0 0 1 8 8"/><path d="M5 4.5a14.5 14.5 0 0 1 14.5 14.5"/><circle cx="5.6" cy="18.4" r="1.3" fill="#fff"/></svg></span>
+<div><small><span>Rivulet</span><span>now</span></small><strong>New article from a feed you follow</strong></div>
+</div>
+</article>
+
+</div>
+</div>
+</section>
+
+<section id="privacy" style="padding-top:0">
+<div class="wrap">
+<div class="statement">
+<p class="kicker" style="color:var(--accent)">Privacy</p>
+<h2 style="margin-top:20px">No account. No ads. <span>No server.</span></h2>
+<div class="three">
+<div><h3>Nothing to sign up for</h3><p>Open the app and start reading. There is no Rivulet account to create, and nothing to pay for.</p></div>
+<div><h3>Your library stays put</h3><p>Feeds, articles, saved posts and settings live in a local database on your phone, and saved articles stay readable offline.</p></div>
+<div><h3>Open, so you can check</h3><p>Every line of code is on GitHub, and you can export your feeds as OPML whenever you want to leave.</p></div>
+</div>
+</div>
+</div>
+</section>
+
+<section id="install" style="padding-top:16px">
+<div class="wrap">
+<div class="sec-head">
+<p class="kicker">Install</p>
+<h2>Up and reading in a minute.</h2>
+<p>Rivulet is an APK you download from GitHub and install yourself.</p>
+</div>
+<div class="steps">
+<div class="step"><b aria-hidden="true">1</b><h3>Download the APK</h3><p>Grab the latest version from the <a href="https://github.com/MohamedWazeemJassir/Rivulet/releases/latest">Releases page</a> on GitHub.</p></div>
+<div class="step"><b aria-hidden="true">2</b><h3>Allow the install</h3><p>Open the file. If Android asks, allow installs from your browser or file manager, just for this one app.</p></div>
+<div class="step"><b aria-hidden="true">3</b><h3>Add your first feed</h3><p>A starter Engineering Blogs folder is already there, or paste any site or feed link.</p></div>
+</div>
+<p class="req">Requires an Android phone with a 64-bit ARM processor, which covers nearly all phones from the last several years. Want to build it yourself, or run it on iOS? The <a href="https://github.com/MohamedWazeemJassir/Rivulet#readme">README</a> has the steps.</p>
+</div>
+</section>
+
+<section class="closing">
+<div class="wrap">
+<h2>Your reading list, back in your hands.</h2>
+<a class="btn primary" href="https://github.com/MohamedWazeemJassir/Rivulet/releases/latest">Download Rivulet</a>
+</div>
+</section>
+</main>
+
+<footer>
+<div class="wrap">
+<p>Released under the MIT licence. Copyright © 2026 Mohamed Wazeem Jassir. Rivulet is maintained by one person: bug reports and ideas are welcome in Issues, but pull requests are not accepted.</p>
+<nav aria-label="Footer">
+<a href="https://github.com/MohamedWazeemJassir/Rivulet">GitHub</a>
+<a href="https://github.com/MohamedWazeemJassir/Rivulet/releases">Releases</a>
+<a href="https://github.com/MohamedWazeemJassir/Rivulet/issues">Report an issue</a>
+<a href="https://github.com/MohamedWazeemJassir/Rivulet/blob/main/LICENSE">Licence</a>
+</nav>
+</div>
+<div class="wrap" style="padding-top:0;padding-bottom:0"><div class="mark" aria-hidden="true">Rivulet</div></div>
+</footer>
+
+<script>
+(function () {
+  var colours = [['Green', '#2BB24C'], ['Blue', '#2F7DE1'], ['Purple', '#7C5CFA'], ['Orange', '#F28C28'], ['Pink', '#E5457D']];
+  var box = document.getElementById('swatches');
+  var buttons = [];
+  function apply(hex) {
+    document.documentElement.style.setProperty('--accent', hex);
+    buttons.forEach(function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-hex') === hex)); });
+  }
+  colours.forEach(function (c) {
+    var b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'swatch';
+    b.setAttribute('aria-label', c[0] + ' accent');
+    b.setAttribute('data-hex', c[1]);
+    var dot = document.createElement('i');
+    dot.style.background = c[1];
+    b.appendChild(dot);
+    b.addEventListener('click', function () {
+      apply(c[1]);
+      try { localStorage.setItem('rivulet-accent', c[1]); } catch (e) {}
+    });
+    box.appendChild(b);
+    buttons.push(b);
+  });
+  var saved = null;
+  try { saved = localStorage.getItem('rivulet-accent'); } catch (e) {}
+  apply(colours.some(function (c) { return c[1] === saved; }) ? saved : colours[0][1]);
+})();
+</script>
+</body>
+</html>

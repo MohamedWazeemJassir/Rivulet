@@ -5,7 +5,9 @@ import * as Notifications from 'expo-notifications';
 import * as TaskManager from 'expo-task-manager';
 import * as BackgroundTask from 'expo-background-task';
 import { flushStore, setArrivalListener, useStore } from '../store';
+import { ACCENTS } from '../theme';
 import { createNotifier } from './notifyCore';
+import { fetchLatest, isDue } from './updateCheck';
 
 export const TASK_NAME = 'rivulet-new-articles';
 const CHANNEL_ID = 'new-articles';
@@ -20,6 +22,9 @@ Notifications.setNotificationHandler({
     shouldShowList: true,
   }),
 });
+
+// The user's accent colour, used to tint the notification's small icon and light (Android).
+const accentColor = () => ACCENTS[useStore.getState().settings.accent] || ACCENTS.green;
 
 const feedOf = (id) => useStore.getState().feeds.find((f) => f.id === id);
 
@@ -39,17 +44,38 @@ const notifier = createNotifier({
     return !!s.settings.notify && !!f && f.notify !== false;
   },
   feedName: (feedId) => (feedOf(feedId) || {}).title || '',
+  getMode: () => (useStore.getState().settings.notifyMode === 'grouped' ? 'grouped' : 'each'),
   allowed: async () => (await Notifications.getPermissionsAsync()).granted,
   present: async ({ title, body, data }) => {
     await ensureChannel();
     await Notifications.scheduleNotificationAsync({
-      content: { title, body, data },
+      content: { title, body, data, color: accentColor() },
       trigger: Platform.OS === 'android' ? { channelId: CHANNEL_ID } : null,
     });
   },
 });
 
 setArrivalListener((feedId, articles) => notifier.add(feedId, articles));
+
+// At most once a day: if GitHub has a newer release, tell the user (the same notice also appears inside the app).
+async function checkUpdateInBackground() {
+  const s = useStore.getState();
+  const st = s.settings;
+  if (!st.updateCheck || !isDue(st.lastUpdateCheck)) return;
+  try {
+    const found = await fetchLatest();
+    s.setSetting('lastUpdateCheck', Date.now());
+    if (!found || st.skippedVersion === found.version) return;
+    if (!(await Notifications.getPermissionsAsync()).granted) return;
+    await ensureChannel();
+    await Notifications.scheduleNotificationAsync({
+      content: { title: `Rivulet ${found.version} is available`, body: 'Tap to download the update from GitHub.', data: { updateUrl: found.url }, color: accentColor() },
+      trigger: Platform.OS === 'android' ? { channelId: CHANNEL_ID } : null,
+    });
+  } catch {
+    /* offline or rate-limited: try again later */
+  }
+}
 
 // What the background task does: refresh every feed, save, then announce what is new.
 async function runCheck() {
@@ -59,6 +85,7 @@ async function runCheck() {
   await Promise.race([work, new Promise((r) => setTimeout(r, BUDGET_MS))]);
   await flushStore(); // save first, so a crash can't leave articles that would be announced again
   await notifier.flush();
+  await checkUpdateInBackground();
   await new Promise((r) => setTimeout(r, 400)); // let the last SQLite writes (article text) finish
 }
 
@@ -114,6 +141,7 @@ export function targetFromResponse(response) {
   return {
     articleId: typeof d.articleId === 'string' ? d.articleId : null,
     feedId: typeof d.feedId === 'string' ? d.feedId : null,
+    updateUrl: typeof d.updateUrl === 'string' && d.updateUrl.startsWith('https://github.com/') ? d.updateUrl : null,
   };
 }
 

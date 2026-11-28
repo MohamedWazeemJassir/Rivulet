@@ -16,6 +16,8 @@ export const DEFAULT_SETTINGS = {
   layout: 'cards', // cards | magazine | titles
   fontSize: 18,
   ttsRate: 1, // read-aloud speed
+  ttsLang: 'auto', // read-aloud language: 'auto' (detect from the article) or a code such as 'es'
+  ttsVoices: {}, // voice chosen per language: { es: 'voice id' }
   markReadOnOpen: true,
   hideRead: false, // start Home on "Unread"
   oldestFirst: false,
@@ -23,11 +25,16 @@ export const DEFAULT_SETTINGS = {
   refreshOnLaunch: true,
   maxPerFeed: 60,
   notify: false, // alert about new articles (background check)
+  notifyMode: 'each', // 'each' = one notification per new article, 'grouped' = one summary for everything new
+  updateCheck: true, // once a day, look on GitHub for a newer release
+  lastUpdateCheck: 0, // when that last succeeded (ms)
+  skippedVersion: '', // a release the user chose to skip
   notifyAsked: false, // the first-launch notification prompt has been shown (or skipped for existing users)
 };
 
 // Where to look for the next page of older posts. Atom/RSS "next" links first, then Blogger and WordPress conventions.
-export function olderPageUrl(feed, page) {
+// style 0 = ?paged=N (WordPress), 1 = ?page=N (Ghost, GitHub and many others).
+export function olderPageUrl(feed, page, style = 0) {
   if (feed.nextUrl) return feed.nextUrl;
   const url = feed.url;
   if (/\/feeds\/posts\/(default|summary)/i.test(url)) {
@@ -35,8 +42,8 @@ export function olderPageUrl(feed, page) {
     const base = url.replace(/([?&])(start-index|max-results)=\d+&?/gi, '$1').replace(/[?&]$/, '');
     return `${base}${base.includes('?') ? '&' : '?'}start-index=${(page - 1) * size + 1}&max-results=${size}`;
   }
-  const base = url.replace(/([?&])paged=\d+&?/i, '$1').replace(/[?&]$/, '');
-  return `${base}${base.includes('?') ? '&' : '?'}paged=${page}`;
+  const base = url.replace(/([?&])(paged|page)=\d+&?/i, '$1').replace(/[?&]$/, '');
+  return `${base}${base.includes('?') ? '&' : '?'}${style === 1 ? 'page' : 'paged'}=${page}`;
 }
 
 // Bump this to offer the starter blogs again to installs that have no feeds.
@@ -367,34 +374,47 @@ export const useStore = create(
       },
 
       // Fetch the next page of older posts for a feed. Returns { added, done, error? }.
+      // A feed is only marked as finished when the site clearly has nothing more (an error status past the last page,
+      // or a page with nothing new). A dropped connection or a busy server is reported so the user can simply try again.
       loadOlder: async (feedId) => {
         const feed = get().feeds.find((f) => f.id === feedId);
         if (!feed) return { added: 0, done: true };
         const page = (feed.page || 1) + 1;
         const usedNext = !!feed.nextUrl;
+        const blogger = /\/feeds\/posts\/(default|summary)/i.test(feed.url);
         const count = () => Object.values(get().articles).filter((a) => a.feedId === feedId && !a.saved).length;
-        try {
-          const { text, url } = await fetchText(olderPageUrl(feed, page));
-          if (!looksLikeFeed(text)) throw new Error('not a feed');
-          const parsed = parseFeed(text, url);
-          const before = count();
-          get().ingest(feedId, parsed.items, { older: true });
-          const after = count();
-          const added = after - before;
-          const done = added === 0 || (usedNext && !parsed.nextUrl);
-          set((s) => ({
-            feeds: s.feeds.map((f) =>
-              f.id === feedId
-                ? { ...f, page: added ? page : f.page, keep: after, nextUrl: usedNext ? parsed.nextUrl || null : f.nextUrl, noMore: done }
-                : f
-            ),
-          }));
-          return { added, done };
-        } catch (e) {
-          // WordPress-style paging returns an error past the last page; treat that as the end.
-          set((s) => ({ feeds: s.feeds.map((f) => (f.id === feedId ? { ...f, noMore: true } : f)) }));
-          return { added: 0, done: true };
+        // Sites page their feeds in different ways. Try the usual ones, and remember the one that works.
+        const styles = usedNext || blogger ? [0] : Number.isInteger(feed.pageStyle) ? [feed.pageStyle] : [0, 1];
+        let transient = '';
+        for (const style of styles) {
+          try {
+            const { text, url } = await fetchText(olderPageUrl(feed, page, style));
+            if (!looksLikeFeed(text)) continue;
+            const parsed = parseFeed(text, url);
+            const before = count();
+            get().ingest(feedId, parsed.items, { older: true });
+            const after = count();
+            const added = after - before;
+            if (!added) continue; // the site ignored this paging style (it sent the first page again) or has no more
+            const done = usedNext && !parsed.nextUrl;
+            set((s) => ({
+              feeds: s.feeds.map((f) =>
+                f.id === feedId
+                  ? { ...f, page, keep: after, pageStyle: style, nextUrl: usedNext ? parsed.nextUrl || null : f.nextUrl, noMore: done }
+                  : f
+              ),
+            }));
+            return { added, done };
+          } catch (e) {
+            const msg = String((e && e.message) || e);
+            // HTTP 4xx (other than "slow down") past the last page means the end; anything else may pass.
+            if (/^HTTP (4\d\d)$/.test(msg) && !/^HTTP (408|429)$/.test(msg)) continue;
+            transient = msg;
+          }
         }
+        if (transient) return { added: 0, done: false, error: transient };
+        set((s) => ({ feeds: s.feeds.map((f) => (f.id === feedId ? { ...f, noMore: true } : f)) }));
+        return { added: 0, done: true };
       },
 
       // opts.background: a check made while the app isn't on screen (no progress state, no image warm-up).

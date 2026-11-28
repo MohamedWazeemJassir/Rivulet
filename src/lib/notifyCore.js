@@ -28,10 +28,21 @@ export function composeNotification(items, feedName) {
   };
 }
 
+// With mode 'each' every new article gets its own notification (up to MAX_SEPARATE; the rest are summarised in one).
+export const MAX_SEPARATE = 8;
+
+export function composeAll(items, feedName, mode) {
+  if (mode !== 'each' || items.length <= 1) return [composeNotification(items, feedName)];
+  const out = items.slice(0, MAX_SEPARATE).map((it) => composeNotification([it], feedName));
+  const rest = items.slice(MAX_SEPARATE);
+  if (rest.length) out.push(composeNotification(rest, feedName));
+  return out;
+}
+
 // isActive(): the app is on screen (the user can see new articles, so no alert).
 // wants(feedId): alerts are on for this feed. allowed(): the system permission is granted.
 // present({ title, body, data }): shows one notification.
-export function createNotifier({ isActive, wants, feedName, allowed, present, delay = 3000 }) {
+export function createNotifier({ isActive, wants, feedName, allowed, present, getMode = () => 'each', delay = 3000 }) {
   let buffer = [];
   const seen = new Set();
   let timer = null;
@@ -44,7 +55,7 @@ export function createNotifier({ isActive, wants, feedName, allowed, present, de
     buffer = [];
     try {
       if (!(await allowed())) return false;
-      await present(composeNotification(items, feedName));
+      for (const n of composeAll(items, feedName, getMode())) await present(n);
       return true;
     } catch {
       return false;

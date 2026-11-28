@@ -112,6 +112,19 @@ h2{font-size:clamp(36px,5vw,64px);line-height:1;letter-spacing:-.045em;font-weig
 .c-org,.c-alert{grid-column:span 3}
 .pills{display:flex;flex-wrap:wrap;gap:8px}
 .pill{display:inline-flex;align-items:center;min-height:36px;padding:0 15px;border-radius:999px;border:1.5px solid var(--line);font-size:14.5px;font-weight:700;color:var(--ink);background:var(--bg)}
+.c-listen{gap:16px}
+.c-listen .pill{min-height:32px;padding:0 12px;font-size:13.5px}
+.layouts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.lay{border:1.5px solid var(--line);border-radius:16px;padding:10px 10px 12px;background:var(--bg);display:flex;flex-direction:column;gap:8px;font-size:12.5px;font-weight:700;color:var(--soft);text-align:center}
+.lay.on{border-color:var(--accent);color:var(--ink)}
+.lay .mock{display:flex;flex-direction:column;gap:5px;height:64px;justify-content:center}
+.lay .mock i{display:block;height:5px;border-radius:3px;background:var(--line)}
+.lay.on .mock i{background:var(--accent);opacity:.55}
+.lay .mock .img{height:26px;border-radius:6px}
+.lay .mock .row{display:flex;gap:5px;align-items:center}
+.lay .mock .row b{flex:none;width:12px;height:12px;border-radius:4px;background:var(--line)}
+.lay.on .mock .row b{background:var(--accent);opacity:.55}
+.lay .mock .row i{flex:1}
 .pill.on{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
 .rings{position:absolute;right:-60px;top:-60px;width:260px;height:260px;opacity:.5;pointer-events:none}
 .rings circle{fill:none;stroke:var(--accent);stroke-width:2}
@@ -232,7 +245,7 @@ Download for Android</a>
 <a class="btn line" href="https://github.com/MohamedWazeemJassir/Rivulet">View the source</a>
 </div>
 <ul class="facts">
-<li>Version 1.0.0</li>
+<li>Version 1.1.0</li>
 <li>MIT licence</li>
 <li>Android, 64-bit ARM</li>
 </ul>
@@ -279,6 +292,12 @@ Download for Android</a>
 <p>Try it: this page and the icon change with your pick.</p>
 </div>
 <div class="picker" role="group" aria-label="Accent colour" id="swatches"></div>
+<div class="layouts" aria-hidden="true">
+<div class="lay on"><div class="mock"><i class="img"></i><i style="width:90%"></i><i style="width:60%"></i></div>Cards</div>
+<div class="lay"><div class="mock"><div class="row"><b></b><i></i></div><div class="row"><b></b><i></i></div><div class="row"><b></b><i></i></div></div>List</div>
+<div class="lay"><div class="mock"><i style="width:95%"></i><i style="width:80%"></i><i style="width:90%"></i><i style="width:70%"></i></div>Titles</div>
+</div>
+<div class="pills" aria-hidden="true"><span class="pill on">Auto</span><span class="pill">Light</span><span class="pill">Dark</span></div>
 </article>
 
 <article class="card c-full">
@@ -291,12 +310,13 @@ Download for Android</a>
 
 <article class="card c-listen">
 <h3>Listen instead</h3>
-<p>Have articles read aloud. Skip by paragraph and change the speed, with the current paragraph highlighted.</p>
+<p>Hear articles in their own language. Rivulet picks a matching voice, or you choose one. Skip by paragraph and change the speed.</p>
 <div class="player" aria-hidden="true">
 <span class="play"><svg viewBox="0 0 24 24"><path d="M6 4l14 8-14 8z"/></svg></span>
 <span class="wave"><i style="height:14px"></i><i style="height:26px"></i><i style="height:18px"></i><i style="height:34px"></i><i style="height:22px"></i><i style="height:30px"></i><i style="height:12px"></i><i style="height:24px"></i><i style="height:36px"></i><i style="height:20px"></i><i style="height:28px"></i><i style="height:16px"></i><i style="height:32px"></i><i style="height:12px"></i><i style="height:22px"></i></span>
 </div>
 <div class="pills"><span class="pill">0.75×</span><span class="pill on">1×</span><span class="pill">1.5×</span><span class="pill">2×</span></div>
+<div class="pills"><span class="pill on">Auto</span><span class="pill">English</span><span class="pill">日本語</span><span class="pill">+55</span></div>
 </article>
 
 <article class="card c-org">
@@ -310,7 +330,7 @@ Download for Android</a>
 
 <article class="card c-alert">
 <h3>Optional new-article alerts</h3>
-<p>On Android, Rivulet can check your feeds in the background and tell you about new posts. It all happens on your phone, with no account or server.</p>
+<p>On Android, Rivulet can check your feeds in the background and tell you about new posts, with one notification per article or a single combined one. It all happens on your phone, with no account or server. Once a day it can also look on GitHub for a newer Rivulet release.</p>
 <div class="notif">
 <span class="tile"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 11a8 8 0 0 1 8 8"/><path d="M5 4.5a14.5 14.5 0 0 1 14.5 14.5"/><circle cx="5.6" cy="18.4" r="1.3" fill="#fff"/></svg></span>
 <div><small><span>Rivulet</span><span>now</span></small><strong>New article from a feed you follow</strong></div>

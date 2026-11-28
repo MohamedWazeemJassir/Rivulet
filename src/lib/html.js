@@ -554,7 +554,7 @@ export function buildArticleHtml({ title, author, source, date, image, content: 
 <style>
 :root{color-scheme:${isDark ? 'dark' : 'light'}}
 html,body{margin:0;padding:0;background:${colors.card}}
-body{padding:20px 18px 64px;color:${colors.text};font-family:-apple-system,Roboto,'Segoe UI',Helvetica,Arial,sans-serif;font-size:${fontSize}px;line-height:1.7;overflow-wrap:anywhere;-webkit-text-size-adjust:100%}
+body{padding:20px 18px 130px;color:${colors.text};font-family:-apple-system,Roboto,'Segoe UI',Helvetica,Arial,sans-serif;font-size:${fontSize}px;line-height:1.7;overflow-wrap:anywhere;-webkit-text-size-adjust:100%}
 h1.title{font-size:1.6em;line-height:1.22;margin:0 0 .4em;font-weight:700;letter-spacing:-.02em}
 .meta{color:${colors.sub};font-size:.78em;margin-bottom:1.3em}
 img,video{max-width:100%;height:auto;border-radius:16px}

@@ -3,6 +3,8 @@ import { XMLParser } from 'fast-xml-parser';
 import { decodeEntities, firstImage, resolveUrl, stripHtml, toSummary } from './html';
 
 const UA = 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Rivulet/1.0';
+// Fallback for article pages: many sites (Cloudflare, Akamai, ...) turn away unfamiliar clients, so ask like a normal browser.
+const BROWSER_UA = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36';
 
 const xml = new XMLParser({
   ignoreAttributes: false,
@@ -137,7 +139,7 @@ export function parseFeed(text, feedUrl = '', { limit = Infinity } = {}) {
   throw new Error('That address does not contain a valid feed');
 }
 
-export async function fetchText(url, { timeout = 15000, etag, lastModified } = {}) {
+export async function fetchText(url, { timeout = 15000, etag, lastModified, ua = UA, lang } = {}) {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), timeout);
   try {
@@ -145,7 +147,8 @@ export async function fetchText(url, { timeout = 15000, etag, lastModified } = {
       signal: ctrl.signal,
       redirect: 'follow',
       headers: {
-        'User-Agent': UA,
+        'User-Agent': ua,
+        ...(lang ? { 'Accept-Language': lang } : null),
         Accept: 'application/rss+xml, application/atom+xml, application/xml, text/xml, text/html;q=0.9, */*;q=0.8',
         // Conditional GET: unchanged feeds come back as an empty 304 and skip download + parsing entirely.
         ...(etag ? { 'If-None-Match': etag } : null),
@@ -166,6 +169,42 @@ export async function fetchText(url, { timeout = 15000, etag, lastModified } = {
   } finally {
     clearTimeout(timer);
   }
+}
+
+const CHALLENGE_RE = /<title>\s*(just a moment|attention required|access denied|are you a (robot|human)|verify you are human|security check)|cf-browser-verification|cf-chl-|px-captcha|g-recaptcha/i;
+export const looksBlocked = (html) => CHALLENGE_RE.test(String(html || '').slice(0, 6000));
+
+// Loads a web page to read (not a feed). Tries the way Rivulet always asked first (it works for most sites and avoids
+// the mobile-only page layouts some sites send to phone browsers), then as a desktop browser. `accept(result)` lets
+// the caller reject a page it could not use (for example, no article text found), which moves on to the next try.
+// Fails with a message that says what happened.
+export async function fetchPage(url, accept) {
+  let first;
+  for (const ua of [UA, BROWSER_UA]) {
+    try {
+      const res = await fetchText(url, { ua, lang: ua === UA ? undefined : 'en-US,en;q=0.9' });
+      if (looksBlocked(res.text)) {
+        first = first || new Error('The site asked for a human check, so the text could not be loaded');
+        continue;
+      }
+      if (/^%PDF-/.test(res.text.slice(0, 8))) throw Object.assign(new Error('This link is a PDF, not a web page'), { final: true });
+      if (accept && !accept(res)) {
+        first = first || new Error('Could not find the article text on this page');
+        continue;
+      }
+      return res;
+    } catch (e) {
+      if (e && e.final) throw e;
+      first = first || e;
+      // Only a refusal or a server hiccup is worth another try with a different identity.
+      if (!/^HTTP (401|403|429|5\d\d)$/.test(String((e && e.message) || ''))) break;
+    }
+  }
+  const msg = String((first && first.message) || first || '');
+  if (/^HTTP (401|403)$/.test(msg)) throw new Error('The site blocks apps from reading its pages');
+  if (/^HTTP 429$/.test(msg)) throw new Error('The site is limiting requests right now');
+  if (/^HTTP 404$|^HTTP 410$/.test(msg)) throw new Error('The page no longer exists');
+  throw first || new Error('Could not load the page');
 }
 
 // Turns low-level network errors (e.g. "java.net.UnknownHostException: Unable to resolve host ...") into

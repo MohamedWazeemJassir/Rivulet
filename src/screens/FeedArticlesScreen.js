@@ -35,10 +35,13 @@ export default function FeedArticlesScreen({ route, navigation }) {
     try {
       const results = await Promise.all(targets.filter((x) => !x.noMore).map((x) => loadOlder(x.id)));
       const added = results.reduce((n, r) => n + r.added, 0);
+      const failed = results.find((r) => r.error);
       setOlderNote(
         added
-          ? `Added ${added} older article${added === 1 ? '' : 's'}.`
-          : "No older articles available. This source only publishes its latest posts."
+          ? `Added ${added} older article${added === 1 ? '' : 's'}.${failed ? ' Some sources could not be reached; try again.' : ''}`
+          : failed
+            ? `Couldn’t load older articles (${failed.error}). Check your connection and try again.`
+            : 'No older articles available. This source only publishes its latest posts.'
       );
     } finally {
       setLoadingOlder(false);

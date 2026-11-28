@@ -2,6 +2,13 @@
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
+<a href="https://www.producthunt.com/products/rivulet-2?embed=true&utm_source=badge-featured&utm_medium=badge&utm_campaign=badge-rivulet-2" target="_blank" rel="noopener noreferrer">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://api.producthunt.com/widgets/embed-image/v1/featured.svg?post_id=1330201&theme=dark&t=1795625440371">
+    <img alt="Rivulet - Private, open-source RSS reader for Android | Product Hunt" width="250" height="54" src="https://api.producthunt.com/widgets/embed-image/v1/featured.svg?post_id=1330201&theme=light&t=1795625366370">
+  </picture>
+</a>
+
 A free, open-source RSS reader for Android (and iOS) built with **React Native + Expo SDK 57**. It follows the familiar Feedly-style layout — Today feed, folders, Saved, a clean in-app reader — with no account, no ads and no server. Everything lives on your device.
 
 ## Install
@@ -36,8 +43,9 @@ Or build locally with Android Studio installed: `npx expo run:android`.
 - RSS 2.0, RSS 1.0 (RDF) and Atom feeds, with thumbnails pulled from media tags, enclosures or the first image
 - In-app reader with light/dark theming, adjustable text size, sanitised HTML and tappable links
 - **Full article** mode (extracts the page text for feeds that only send a teaser; fetched automatically for short teasers)
-- **Listen** to any article with text-to-speech: a player with pause/resume, previous/next paragraph and speed (0.75×–2×), the paragraph being read is highlighted, and tapping a word starts reading from there
-- **New article alerts** (optional, off by default): Android checks your feeds in the background about every 30 minutes or less often and shows a notification for new posts; mute individual feeds from their long-press menu. No server or account involved
+- **Listen** to any article with text-to-speech: a player whose pause continues from the word where it stopped,  previous/next paragraph and speed (0.75×–2×), the paragraph being read is highlighted, and tapping a word starts reading from there. Read-aloud works in any language your phone has a voice for: it detects each article's language (or you set one) and picks a matching voice. Manage languages and voices under Settings → Voices and languages
+- **New article alerts** (optional, off by default): Android checks your feeds in the background about every 30 minutes or less often and shows a notification for new posts (one per article, or a single combined one: your choice); mute individual feeds from their long-press menu. No server or account involved
+- **Update check** (on by default, can be turned off): once a day Rivulet asks the public GitHub API for the latest release and offers the download when there is a newer one. It sends nothing about you
 - Previous / next article without leaving the reader
 - Open in the in-app browser instead of the reader, if you prefer
 

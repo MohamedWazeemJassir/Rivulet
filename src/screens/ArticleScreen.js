@@ -1,6 +1,6 @@
 // In-app reader: themed WebView, font size, read-aloud player, full-article mode, save/share, prev/next.
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, Share, Text, View } from 'react-native';
+import { ActivityIndicator, Linking, Pressable, Share, Text, View } from 'react-native';
 import { WebView } from 'react-native-webview';
 import * as WebBrowser from 'expo-web-browser';
 import * as Haptics from 'expo-haptics';
@@ -10,12 +10,14 @@ import { useStore } from '../store';
 import { showAlert } from '../lib/dialog';
 import { useTheme } from '../theme';
 import { getContent, getContentSync, saveContent } from '../lib/contentStore';
-import { fetchText } from '../lib/rss';
+import { fetchPage } from '../lib/rss';
+import { fetchTweetCard, tweetOf } from '../lib/tweet';
 import { buildArticleHtml, escapeHtml, extractMainContent, sanitizeHtml, stripHtml } from '../lib/html';
 import { longDate } from '../lib/time';
 import { IconButton } from '../components/ui';
 import { useReadAloud } from '../lib/useReadAloud';
 import { nextRate, rateLabel } from '../lib/readAloud';
+import { langName } from '../lib/ttsLang';
 
 const FONT_SIZES = [15, 17, 18, 20, 23];
 
@@ -40,10 +42,14 @@ export default function ArticleScreen({ route, navigation }) {
   const contentRef = useRef('');
   contentRef.current = content;
   const rate = useStore((s) => s.settings.ttsRate) || 1;
+  const ttsLang = useStore((s) => s.settings.ttsLang) || 'auto';
+  const ttsVoices = useStore((s) => s.settings.ttsVoices);
   // Read aloud: a player (pause/resume, skip, speed) that can also start from a tapped word.
   const ra = useReadAloud({
     title: article ? article.title : '',
     rate,
+    ttsLang,
+    ttsVoices,
     webRef,
     getFallback: () =>
       stripHtml(contentRef.current)
@@ -62,16 +68,45 @@ export default function ArticleScreen({ route, navigation }) {
       }
       setLoading(true);
       try {
-        const { text, url } = await fetchText(a.link);
-        const main = extractMainContent(text, url);
-        if (!main || stripHtml(main).length < 200) throw new Error('Could not extract the article text');
+        if (tweetOf(a.link)) {
+          // A link to a post on X: the page is script-built and needs a sign-in, so ask X's public embed address instead.
+          const card = await fetchTweetCard(a.link);
+          if (idRef.current !== startId) return;
+          setContent(card);
+          setFullMode(true);
+          if (useStore.getState().articles[startId]?.saved) saveContent(startId, card);
+          return;
+        }
+        // Each page is checked for readable article text; if the first way of asking gives a page we can't use,
+        // fetchPage tries the next one.
+        const usable = (r) => {
+          const m = extractMainContent(r.text, r.url);
+          return !!m && stripHtml(m).length >= 200;
+        };
+        let lastText = '';
+        let res;
+        try {
+          res = await fetchPage(a.link, (r) => {
+            lastText = r.text;
+            return usable(r);
+          });
+        } catch (err) {
+          if (/^Could not find the article text/.test(err.message) && /id=["']?(root|__next|app)["' >]|__NEXT_DATA__|ng-version/i.test(lastText)) {
+            throw new Error('This page builds its text with scripts, so Rivulet cannot read it here');
+          }
+          throw err;
+        }
+        const main = extractMainContent(res.text, res.url);
         if (idRef.current !== startId) return;
         setContent(main);
         setFullMode(true);
         if (useStore.getState().articles[startId]?.saved) saveContent(startId, main);
       } catch (e) {
         if (!silent && idRef.current === startId) {
-          showAlert('Full article unavailable', `${e.message}. You can open it in the browser instead.`);
+          showAlert('Full article unavailable', `${e.message}. You can open it in the browser instead.`, [
+            { text: 'Close', style: 'cancel' },
+            { text: 'Open in browser', onPress: () => Linking.openURL(a.link).catch(() => {}) },
+          ]);
         }
       } finally {
         if (idRef.current === startId) setLoading(false);
@@ -208,6 +243,8 @@ export default function ArticleScreen({ route, navigation }) {
         ) : null}
       </View>
 
+      {/* The player and the toolbar float over the bottom of the article: no bar behind them. */}
+      <View pointerEvents="box-none" style={{ position: 'absolute', left: 0, right: 0, bottom: 0 }}>
       {ra.open ? (
         <View
           style={{
@@ -227,15 +264,25 @@ export default function ArticleScreen({ route, navigation }) {
             color={colors.accent}
             onPress={() => ra.ctl.toggle()}
           />
-          <View style={{ flex: 1, marginHorizontal: 6 }}>
+          <Pressable
+            disabled={!ra.langMissing}
+            onPress={() => navigation.navigate('Voices')}
+            style={{ flex: 1, marginHorizontal: 6 }}
+          >
             <Text numberOfLines={1} style={{ color: colors.text, fontSize: 13, fontWeight: '600' }}>
               {ra.now || article.title}
             </Text>
-            <Text numberOfLines={1} style={{ color: colors.sub, fontSize: 11, marginTop: 1 }}>
-              {ra.playing ? 'Reading aloud' : 'Paused'}
-              {ra.mapped ? ' · tap a word to start there' : ''}
-            </Text>
-          </View>
+            {ra.langMissing ? (
+              <Text numberOfLines={1} style={{ color: colors.accent, fontSize: 11, fontWeight: '600', marginTop: 1 }}>
+                {`No ${langName(ra.langMissing).english} voice on this phone. Tap to add one`}
+              </Text>
+            ) : (
+              <Text numberOfLines={1} style={{ color: colors.sub, fontSize: 11, marginTop: 1 }}>
+                {ra.playing ? 'Reading aloud' : 'Paused'}
+                {ra.mapped ? ' · tap a word to start there' : ''}
+              </Text>
+            )}
+          </Pressable>
           <IconButton name="play-skip-back" size={22} onPress={() => ra.ctl.skip(-1)} />
           <IconButton name="play-skip-forward" size={22} onPress={() => ra.ctl.skip(1)} />
           <Pressable
@@ -251,7 +298,7 @@ export default function ArticleScreen({ route, navigation }) {
         </View>
       ) : null}
 
-      <View style={{ paddingTop: 4, paddingBottom: Math.max(insets.bottom, 8), paddingHorizontal: 12, backgroundColor: colors.card }}>
+      <View style={{ paddingTop: 4, paddingBottom: Math.max(insets.bottom, 8), paddingHorizontal: 12 }}>
       <View
         style={{
           flexDirection: 'row',
@@ -268,6 +315,7 @@ export default function ArticleScreen({ route, navigation }) {
             <Text style={{ fontSize: 10, marginTop: 2, color: b.active ? colors.accent : colors.sub }}>{b.label}</Text>
           </Pressable>
         ))}
+      </View>
       </View>
       </View>
     </View>

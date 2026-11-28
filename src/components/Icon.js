@@ -57,6 +57,7 @@ const MAP = {
   home: 'home',
   settings: 'settings',
   ellipse: 'circle',
+  'volume-high': 'volume-2',
   'information-circle': 'info',
   'logo-github': 'github',
   bug: 'alert-circle',

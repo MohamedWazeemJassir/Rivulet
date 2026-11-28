@@ -2,7 +2,7 @@
   "expo": {
     "name": "Rivulet",
     "slug": "rivulet",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "backgroundColor": "#02090B",
@@ -92,7 +92,8 @@
         ]
       ],
       "expo-sharing",
-      "expo-sqlite"
+      "expo-sqlite",
+      "expo-background-task"
     ],
     "web": {
       "favicon": "./assets/favicon.png"

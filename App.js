@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, AppState, Appearance, View } from 'react-native';
+import { ActivityIndicator, AppState, Appearance, Linking, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import * as SystemUI from 'expo-system-ui';
 import { DarkTheme, DefaultTheme, NavigationContainer, createNavigationContainerRef } from '@react-navigation/native';
@@ -11,6 +11,7 @@ import { useStore } from './src/store';
 import { compactContent } from './src/lib/contentStore';
 import { clearDelivered, enableNotifications, listenForTaps, syncRegistration } from './src/lib/notify';
 import { showAlert } from './src/lib/dialog';
+import { fetchLatest, isDue } from './src/lib/updateCheck';
 import { syncAppIcon } from './src/lib/appIcon';
 import { useTheme } from './src/theme';
 import { DialogHost } from './src/components/ui';
@@ -26,6 +27,7 @@ import FeedArticlesScreen from './src/screens/FeedArticlesScreen';
 import AddFeedScreen from './src/screens/AddFeedScreen';
 import SearchScreen from './src/screens/SearchScreen';
 import AboutScreen from './src/screens/AboutScreen';
+import VoicesScreen from './src/screens/VoicesScreen';
 
 const navRef = createNavigationContainerRef();
 let pendingTarget = null; // a tapped notification that arrived before navigation was ready
@@ -33,6 +35,10 @@ let pendingTarget = null; // a tapped notification that arrived before navigatio
 // Open what a tapped notification points at: the article, or its feed, or just the app.
 function openTarget(t) {
   if (!t) return;
+  if (t.updateUrl) {
+    Linking.openURL(t.updateUrl).catch(() => {});
+    return;
+  }
   if (!navRef.isReady()) {
     pendingTarget = t;
     return;
@@ -40,6 +46,24 @@ function openTarget(t) {
   const st = useStore.getState();
   if (t.articleId && st.articles[t.articleId]) navRef.navigate('Article', { id: t.articleId, ids: [t.articleId] });
   else if (t.feedId && st.feeds.some((f) => f.id === t.feedId)) navRef.navigate('FeedArticles', { feedId: t.feedId });
+}
+
+// Once a day (when the app is open), look for a newer release on GitHub and offer the download.
+async function checkForUpdate() {
+  const s = useStore.getState();
+  if (!s.settings.updateCheck || !isDue(s.settings.lastUpdateCheck)) return;
+  try {
+    const found = await fetchLatest();
+    s.setSetting('lastUpdateCheck', Date.now());
+    if (!found || s.settings.skippedVersion === found.version) return;
+    showAlert(`Rivulet ${found.version} is available`, 'A new version is out. Download it from GitHub and install it over this one. Your feeds and saved articles are kept.', [
+      { text: 'Later', style: 'cancel' },
+      { text: 'Skip this version', onPress: () => useStore.getState().setSetting('skippedVersion', found.version) },
+      { text: 'Download', onPress: () => Linking.openURL(found.url).catch(() => {}) },
+    ]);
+  } catch {
+    /* offline or rate-limited: try again next time */
+  }
 }
 
 const Tab = createBottomTabNavigator();
@@ -146,6 +170,17 @@ function Root() {
     };
   }, [hydrated]);
 
+  // Daily check for a new release: a few seconds after launch, and when returning to the app.
+  useEffect(() => {
+    if (!hydrated) return undefined;
+    const t = setTimeout(checkForUpdate, 6000);
+    const sub = AppState.addEventListener('change', (state) => state === 'active' && checkForUpdate());
+    return () => {
+      clearTimeout(t);
+      sub.remove();
+    };
+  }, [hydrated]);
+
   // Once, in the background, long after launch work has finished: compress older saved article text (lossless)
   // and drop text belonging to articles that no longer exist.
   useEffect(() => {
@@ -226,6 +261,7 @@ function Root() {
         <Stack.Screen name="Article" component={ArticleScreen} />
         <Stack.Screen name="Search" component={SearchScreen} options={{ animation: 'fade' }} />
         <Stack.Screen name="About" component={AboutScreen} />
+        <Stack.Screen name="Voices" component={VoicesScreen} />
         <Stack.Screen name="AddFeed" component={AddFeedScreen} options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
       </Stack.Navigator>
       <DialogHost />
